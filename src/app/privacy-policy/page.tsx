@@ -90,8 +90,8 @@ export default async function PrivacyPolicyPage() {
       <h3>Emails</h3>
       <p>
         We send only the emails your account needs: confirming your email address, resetting your password, notices
-        about changes to your email address, and a notice when someone tries to register with your address. We don’t
-        send newsletters or marketing.
+        about changes to your email address or password, and a notice when someone tries to register with your address.
+        We don’t send newsletters or marketing.
       </p>
 
       <h3>Cookies</h3>
