@@ -53,6 +53,17 @@ export async function sendEmailChangedNotice(previous: AccountRecipient, newEmai
 }
 
 /**
+ * Tells the account's owner that its password was changed or set from `ip`.
+ * Throws when the email can't be sent.
+ */
+export async function sendPasswordChangedNotice(account: AccountRecipient, ip: string): Promise<void> {
+  await getMailer().send('passwordChanged', {
+    to: account.email,
+    props: { userName: account.name ?? undefined, changedAt: new Date(), ip: knownIp(ip) },
+  })
+}
+
+/**
  * Tells the account's owner that sign-in through `providerName` was connected
  * to the account. Throws when the email can't be sent.
  */

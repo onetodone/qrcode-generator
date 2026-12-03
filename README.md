@@ -25,7 +25,8 @@ deployed.
 - **Smart endpoint detection** — paste a URL, phone number, or email address
   as the destination and it's validated and normalized accordingly.
 - **Multi-user** — each account manages its own set of QR codes; email +
-  password authentication with email confirmation and password reset. The
+  password authentication with email confirmation and password reset. Every
+  password change or reset is announced to the account's address. The
   password is chosen when the email address is confirmed, and an email change
   needs the current password and is announced to the old address. Confirming
   an email change signs nobody in: the account's own session picks up the new

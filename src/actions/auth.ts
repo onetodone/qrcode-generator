@@ -21,7 +21,7 @@ import {
 import { VerificationTokenType } from '@/generated/client'
 import { prisma } from '@/lib/prisma'
 import { RESEND_COOLDOWN_MS, sendVerificationEmail } from '@/lib/verification'
-import { sendAccountExistsEmail } from '@/lib/account-emails'
+import { sendAccountExistsEmail, sendPasswordChangedNotice } from '@/lib/account-emails'
 import { afterResponse } from '@/lib/after-response'
 import { storeHandoffCookie } from '@/lib/handoff-cookies'
 import {
@@ -326,11 +326,13 @@ export async function forgotPasswordAction(_prevState: FormState, formData: Form
 /**
  * Sets a new password from a reset token, revokes every existing session of
  * the account, lifts its failed sign-in limit and confirms its email if it
- * wasn't yet. Signs this browser out rather than in and redirects to
- * `/password-updated`. Rate-limited per IP.
+ * wasn't yet. The account's address is told about the change. Signs this
+ * browser out rather than in and redirects to `/password-updated`.
+ * Rate-limited per IP.
  */
 export async function resetPasswordAction(_prevState: FormState, formData: FormData): Promise<FormState> {
-  const reset = rateLimit(`reset-password:${await getClientIp()}`, { limit: 10, windowMs: FIFTEEN_MINUTES_MS })
+  const ip = await getClientIp()
+  const reset = rateLimit(`reset-password:${ip}`, { limit: 10, windowMs: FIFTEEN_MINUTES_MS })
   if (!reset.ok) {
     return { error: tooManyAttemptsMessage(reset.retryAfterMs) }
   }
@@ -372,6 +374,8 @@ export async function resetPasswordAction(_prevState: FormState, formData: FormD
     },
   })
   clearLoginAttempts(user.email)
+  afterResponse('auth.password_changed_notice_failed', () => sendPasswordChangedNotice(user, ip))
+
   // The new password ends every session; this browser signs in with it too.
   if (await auth()) await signOut({ redirect: false })
 

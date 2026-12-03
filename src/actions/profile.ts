@@ -7,7 +7,7 @@ import { Prisma } from '@/generated/client'
 import { VerificationTokenType } from '@/generated/client'
 import { prisma } from '@/lib/prisma'
 import { RESEND_COOLDOWN_MS, sendVerificationEmail } from '@/lib/verification'
-import { sendEmailChangeRequestedNotice } from '@/lib/account-emails'
+import { sendEmailChangeRequestedNotice, sendPasswordChangedNotice } from '@/lib/account-emails'
 import { afterResponse } from '@/lib/after-response'
 import { changePasswordSchema, deleteAccountSchema, updateProfileSchema } from '@/schemas/profile'
 import { firstZodError, type FormState } from '@/lib/forms'
@@ -155,7 +155,7 @@ export async function updateProfileAction(_prevState: FormState, formData: FormD
 /**
  * Changes the signed-in user's password after checking the current one. Other
  * sessions are revoked; the current one is issued again with the new password
- * and stays signed in.
+ * and stays signed in. The account's address is told about the change.
  */
 export async function changePasswordAction(_prevState: FormState, formData: FormData): Promise<FormState> {
   const userId = await getSessionUserId()
@@ -185,6 +185,9 @@ export async function changePasswordAction(_prevState: FormState, formData: Form
     where: { id: userId },
     data: { password: await hashPassword(parsed.data.newPassword), passwordChangedAt: new Date() },
   })
+
+  const ip = await getClientIp()
+  afterResponse('profile.password_changed_notice_failed', () => sendPasswordChangedNotice(user, ip))
 
   // A session update can't renew a revoked session, so sign in again.
   try {

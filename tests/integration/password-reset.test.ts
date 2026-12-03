@@ -6,7 +6,7 @@ import { prisma } from '@/lib/prisma'
 import { verifyPassword } from '@/lib/password'
 import { createToken, createUser, PASSWORD } from './helpers/db'
 import { flushAfter } from './helpers/after'
-import { emailsOf, sentEmails, tokenFromEmail } from './helpers/mailer'
+import { emailsOf, failNextEmails, sentEmails, tokenFromEmail } from './helpers/mailer'
 import { form, redirectOf } from './helpers/navigation'
 import {
   clearCookies,
@@ -56,6 +56,20 @@ describe('password reset', () => {
     expect(await auth()).toBeNull()
   })
 
+  test('tells the account’s address, also when it sets the first password', async () => {
+    for (const password of [undefined, null]) {
+      const user = await createUser(password === null ? { password } : {})
+      const { token } = await createToken(user.email, 'PASSWORD_RESET')
+      setClientIp('198.51.100.7')
+      await redirectOf(reset(token))
+      await flushAfter()
+
+      const notices = emailsOf('passwordChanged', user.email)
+      expect(notices).toHaveLength(1)
+      expect(notices[0]?.props).toMatchObject({ userName: user.name, ip: '198.51.100.7' })
+    }
+  })
+
   test('lifts the failed sign-in limit of the account', async () => {
     const user = await createUser()
     for (let i = 0; i < 10; i++) {
@@ -95,6 +109,8 @@ describe('password reset', () => {
 
     const verify = await createToken(user.email, 'EMAIL_VERIFY')
     expect(await reset(verify.token)).toEqual({ error: 'This reset link is invalid or has already been used.' })
+    await flushAfter()
+    expect(sentEmails).toHaveLength(0)
 
     const stored = await prisma.user.findUniqueOrThrow({ where: { id: user.id } })
     expect(await verifyPassword(PASSWORD, stored.password ?? '')).toBe(true)
@@ -125,6 +141,37 @@ describe('changing the password', () => {
     expect(await sessionCookieState()).toBe('revoked')
   })
 
+  test('tells the account’s address', async () => {
+    const user = await createUser()
+    await signInAs(user.id)
+    setClientIp('198.51.100.7')
+    await changePasswordAction(
+      undefined,
+      form({ currentPassword: PASSWORD, newPassword: NEW_PASSWORD, confirmPassword: NEW_PASSWORD }),
+    )
+    expect(sentEmails).toHaveLength(0)
+
+    await flushAfter()
+    expect(sentEmails.map((email) => [email.template, email.to])).toEqual([['passwordChanged', user.email]])
+    expect(sentEmails[0]?.props).toMatchObject({ userName: user.name, ip: '198.51.100.7' })
+  })
+
+  test('keeps the new password when the notice can’t be sent', async () => {
+    const user = await createUser()
+    await signInAs(user.id)
+    failNextEmails()
+    const result = await changePasswordAction(
+      undefined,
+      form({ currentPassword: PASSWORD, newPassword: NEW_PASSWORD, confirmPassword: NEW_PASSWORD }),
+    )
+    expect(result).toEqual({ success: true })
+
+    await flushAfter()
+    expect(sentEmails).toHaveLength(0)
+    const stored = await prisma.user.findUniqueOrThrow({ where: { id: user.id } })
+    expect(await verifyPassword(NEW_PASSWORD, stored.password ?? '')).toBe(true)
+  })
+
   test('needs the current password', async () => {
     const user = await createUser()
     await signInAs(user.id)
@@ -133,5 +180,7 @@ describe('changing the password', () => {
       form({ currentPassword: 'wrong password', newPassword: NEW_PASSWORD, confirmPassword: NEW_PASSWORD }),
     )
     expect(result).toEqual({ error: 'Current password is incorrect.' })
+    await flushAfter()
+    expect(sentEmails).toHaveLength(0)
   })
 })
