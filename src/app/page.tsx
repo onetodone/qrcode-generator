@@ -171,6 +171,7 @@ export default async function HomePage() {
         applicationCategory: 'UtilitiesApplication',
         operatingSystem: 'Any',
         offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+        creator: { '@type': 'Organization', name: 'OneToDone', url: 'https://onetodone.com' },
       },
       {
         '@type': 'FAQPage',
