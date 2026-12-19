@@ -5,6 +5,8 @@ the short redirect link it produces, and see how many times it's been
 scanned — per code. Give each one an optional note so you remember where it's
 deployed.
 
+Built by [OneToDone](https://onetodone.com).
+
 ## Features
 
 - **QR code generation** — client-side rendering (no server-side file
